@@ -12,8 +12,8 @@ import projects.correa.serralheria.exceptions.MedidaInvalidaException;
 
 class GeometriaCorrimaoTests {
 
-	private MedidasCorrimao medidas(String tipo, String referencia, String angulo, String pes, String parede) {
-		var c = new Configuracao(tipo, new BigDecimal("60"), new BigDecimal("40"), new BigDecimal(parede),
+	private MedidasCorrimao medidas(String tipo, String referencia, String angulo, String pes, String diametro) {
+		var c = new Configuracao(tipo, new BigDecimal("60"), new BigDecimal(diametro),
 				new BigDecimal(pes), new BigDecimal("5"), referencia, new BigDecimal(angulo));
 		return new MedidasCorrimao(new BigDecimal("200"), new BigDecimal("100"),
 				new BigDecimal("30"), new BigDecimal("35"), c);
@@ -21,7 +21,7 @@ class GeometriaCorrimaoTests {
 
 	@Test
 	void distribuiPesNasQuinasEInclinaTodosPeloMesmoAngulo() {
-		var m = GeometriaCorrimao.construir(medidas("Escada", "horizontal", "60", "3", "2"));
+		var m = GeometriaCorrimao.construir(medidas("Escada", "horizontal", "60", "3", "40"));
 		assertThat(m.pes()).hasSize(3);
 		assertThat(m.pes().get(1).base().x()).isEqualTo(120);
 		assertThat(m.comprimentoPeCm()).isCloseTo(60 / Math.sin(Math.PI/3), within(1e-9));
@@ -36,7 +36,9 @@ class GeometriaCorrimaoTests {
 
 	@Test
 	void calculaAnguloComOChaoAPartirDoCorrimao() {
-		var m = GeometriaCorrimao.construir(medidas("Rampa", "corrimao", "80", "1", "1.5"));
+		var m = GeometriaCorrimao.construir(medidas("Rampa", "corrimao", "80", "1", "38.1"));
+		assertThat(m.diametroMm()).isEqualTo(38.1);
+		assertThat(m.anguloPeCorrimao()).isCloseTo(80, within(1e-9));
 		assertThat(m.pes()).hasSize(1);
 		assertThat(m.pes().getFirst().base().x()).isEqualTo(100);
 		assertThat(m.anguloPeChao()).isCloseTo(106.565051, within(.000001));
@@ -47,11 +49,11 @@ class GeometriaCorrimaoTests {
 	@Test
 	void rejeitaGeometriaIncompativel() {
 		for (var medidas : new MedidasCorrimao[] {
-				medidas("Rampa", "horizontal", "20", "3", "2"),
-				medidas("Escada", "corrimao", "170", "3", "2"),
-				medidas("Rampa", "horizontal", "90", "3", "20"),
-				medidas("Escada", "horizontal", "90", "7", "2"),
-				medidas("Rampa", "horizontal", "90", "2.5", "2") }) {
+				medidas("Rampa", "horizontal", "20", "3", "40"),
+				medidas("Escada", "corrimao", "170", "3", "40"),
+				medidas("Rampa", "horizontal", "90", "3", "0"),
+				medidas("Escada", "horizontal", "90", "7", "40"),
+				medidas("Rampa", "horizontal", "90", "2.5", "40") }) {
 			assertThatThrownBy(() -> GeometriaCorrimao.construir(medidas))
 					.isInstanceOf(MedidaInvalidaException.class);
 		}

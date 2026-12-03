@@ -15,6 +15,6 @@ public record MedidasCorrimao(
 	}
 
 	public record Configuracao(String tipo, BigDecimal alturaPeCm, BigDecimal diametroMm,
-			BigDecimal paredeMm, BigDecimal quantidadePes, BigDecimal degraus,
+			BigDecimal quantidadePes, BigDecimal degraus,
 			String referenciaAngular, BigDecimal anguloGraus) {}
 }

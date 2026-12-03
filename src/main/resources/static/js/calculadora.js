@@ -1,4 +1,4 @@
-import { desenharPerfil, fmt } from './vista2d.js';
+import { desenharPerfil, fmt, navegarPerfil } from './vista2d.js?v=zoom-1';
 
 const campo = (id, nome, unidade, inteiro = false) => ({ id, nome, unidade, inteiro });
 const base = campo('baseCm', 'Base horizontal', 'cm');
@@ -9,7 +9,7 @@ const prolongamentos = [campo('prolongamentoInicialCm', 'Prolongamento inicial',
   campo('prolongamentoFinalCm', 'Prolongamento final', 'cm')];
 const apoios = [campo('alturaPeCm', 'Altura vertical do pé', 'cm'),
   campo('quantidadePes', 'Quantidade de pés', 'un.', true),
-  campo('diametroMm', 'Diâmetro externo', 'mm'), campo('paredeMm', 'Espessura da parede', 'mm')];
+  campo('diametroMm', 'Espessura do corrimão', 'mm')];
 
 Vue.createApp({
   data() {
@@ -17,9 +17,9 @@ Vue.createApp({
       tipo: 'Escada', referenciaAngular: 'horizontal', modoLance: 'desnivel', vista: '2D',
       medidas: { baseCm: '240', desnivelCm: '120', inclinacao: '26,57', degraus: '8',
         prolongamentoInicialCm: '30', prolongamentoFinalCm: '30', alturaPeCm: '90',
-        diametroMm: '40', paredeMm: '2', quantidadePes: '3', anguloGraus: '90' },
+        diametroMm: '40', quantidadePes: '3', anguloGraus: '90' },
       resultado: null, erro: '', campoErro: '', erro3d: '', carregando: false,
-      revisao: 0, timer: null, cena: null, geracaoVista: 0, indicePe: null
+      revisao: 0, timer: null, cena: null, geracaoVista: 0, indicePe: null, zoomPerfil: 1
     };
   },
   computed: {
@@ -131,13 +131,14 @@ Vue.createApp({
       if (geracao !== this.geracaoVista || !this.modelo) return;
       if (this.vista === '2D') {
         desenharPerfil(this.$refs.perfil, this.modelo, this.resultado.hipotenusaCm, this.indicePe);
+        this.cena = Vue.markRaw(navegarPerfil(this.$refs.perfil, zoom => { this.zoomPerfil = zoom; }));
         return;
       }
       try {
-        const { montarVista3d } = await import('./vista3d.js');
+        const { montarVista3d } = await import('./vista3d.js?v=perfil-2');
         if (geracao === this.geracaoVista) this.cena = Vue.markRaw(montarVista3d(this.$refs.espaco, this.modelo));
       } catch {
-        if (geracao === this.geracaoVista) this.erro3d = 'Falha ao abrir a vista 3D. Confira o suporte a WebGL 2 e a aceleração gráfica do navegador.';
+        if (geracao === this.geracaoVista) this.erro3d = 'Falha ao carregar o desenho 3D. Atualize a página para recarregar os arquivos da aplicação.';
       }
     }
   }

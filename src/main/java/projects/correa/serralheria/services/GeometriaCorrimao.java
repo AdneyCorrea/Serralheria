@@ -24,10 +24,6 @@ final class GeometriaCorrimao {
 		double desnivel = medidas.desnivelCm().doubleValue();
 		double altura = positivo("alturaPeCm", c.alturaPeCm());
 		double diametro = positivo("diametroMm", c.diametroMm());
-		double parede = positivo("paredeMm", c.paredeMm());
-		if (2 * parede >= diametro) {
-			throw invalida("paredeMm", "A parede deve medir menos da metade do diâmetro externo.");
-		}
 		int degraus = escada ? inteiro("degraus", c.degraus(), 200) : 0;
 		int quantidade = inteiro("quantidadePes", c.quantidadePes(), 200);
 		if (escada && quantidade > degraus + 1) {
@@ -70,7 +66,7 @@ final class GeometriaCorrimao {
 			piso.add(new Ponto(base, desnivel));
 		}
 		return new ModeloCorrimao(piso, eixo, pes, altura, Math.hypot(altura, deslocamento),
-				diametro, parede, inclinacao, anguloPe, anguloPe - inclinacao);
+				diametro, inclinacao, anguloPe, anguloPe - inclinacao);
 	}
 
 	private static double positivo(String campo, BigDecimal valor) {

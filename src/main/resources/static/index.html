@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#132725">
   <title>Calculadora de corrimão · Serralheria</title>
-  <link rel="stylesheet" href="css/calculadora.css">
+  <link rel="stylesheet" href="css/calculadora.css?v=zoom-1">
   <script defer src="webjars/vue/3.5.46/dist/vue.global.prod.js"></script>
-  <script type="importmap">{"imports":{"three":"./webjars/three/0.181.1/build/three.module.js"}}</script>
-  <script type="module" src="js/calculadora.js"></script>
+  <script type="module" src="js/calculadora.js?v=zoom-1"></script>
 </head>
 <body>
   <header class="topo">
@@ -54,7 +53,7 @@
                   v-model="medidas[c.id]" @input="editar" :aria-invalid="campoErro === c.id"
                   :aria-describedby="campoErro === c.id ? 'erro' : undefined"><span>{{ c.unidade }}</span></span>
               </label></div>
-            <p class="ajuda">A altura do pé é vertical, da fixação ao eixo do tubo. Os pés e o corrimão usam o mesmo tubo circular.</p>
+            <p class="ajuda">A altura do pé é vertical, da fixação ao eixo do tubo. A espessura é o diâmetro externo do tubo redondo, em milímetros. O desenho usa a mesma seção nos pés.</p>
             <p v-if="erro" id="erro" class="aviso" role="alert">{{ erro }}</p>
             <button class="calcular" type="submit" :disabled="carregando">{{ carregando ? 'Atualizando…' : 'Recalcular projeto' }} <span aria-hidden="true">→</span></button>
           </form>
@@ -65,7 +64,13 @@
               @click="vista = v" :aria-pressed="vista === v">{{ v }}</button></div>
           </div>
           <template v-if="modelo">
-            <div v-if="vista === '2D'" class="prancheta">
+            <div v-if="vista === '2D'" class="ferramentas-perfil" role="group" aria-label="Zoom do perfil">
+              <button type="button" aria-label="Diminuir zoom" @click="cena?.ampliar(0.8)" :disabled="zoomPerfil <= 1">−</button>
+              <output aria-label="Zoom atual">{{ Math.round(zoomPerfil * 100) }}%</output>
+              <button type="button" aria-label="Aumentar zoom" @click="cena?.ampliar(1.25)" :disabled="zoomPerfil >= 6">+</button>
+              <button type="button" @click="cena?.ajustar()">Ajustar à tela</button>
+            </div>
+            <div v-if="vista === '2D'" class="prancheta" tabindex="0" aria-label="Perfil cotado. Use a roda do mouse ou a pinça para ampliar e arraste para mover.">
               <svg ref="perfil" viewBox="0 0 700 400" role="img" aria-label="Perfil proporcional com base, desnível, altura, trecho inclinado e prolongamentos em centímetros"></svg>
             </div>
             <template v-else>
@@ -86,14 +91,9 @@
             </div>
             <p class="resumo">Comprimento desenvolvido pelo eixo, com os dois prolongamentos.</p>
             <div class="ficha">
-              <h3>Ângulos do lance</h3>
-              <dl><dt>Corrimão × horizontal</dt><dd>{{ fmt(modelo.anguloCorrimaoChao) }}°</dd>
-                <dt>Pé × horizontal</dt><dd>{{ fmt(modelo.anguloPeChao) }}°</dd>
-                <dt>Pé × corrimão</dt><dd>{{ fmt(modelo.anguloPeCorrimao) }}°</dd></dl>
-              <p>Ângulos medidos no sentido da subida, com o pé orientado da base para o topo.</p>
               <h3>Medidas dos pés</h3>
               <dl><dt>Comprimento de cada pé até o eixo</dt><dd>{{ fmt(modelo.comprimentoPeCm) }} cm</dd>
-                <dt>Diâmetro externo / parede</dt><dd>{{ fmt(modelo.diametroMm) }} / {{ fmt(modelo.paredeMm) }} mm</dd></dl>
+                <dt>Espessura do corrimão</dt><dd>{{ fmt(modelo.diametroMm) }} mm</dd></dl>
               <details><summary>Posição dos {{ modelo.pes.length }} pés</summary>
                 <p>{{ tipo === 'Escada' ? 'Fixações nas quinas dos degraus. O desnível é dividido pelo número de espelhos.' : 'Fixações distribuídas ao longo da rampa.' }} Distâncias horizontais a partir do início do lance.</p>
                 <table><thead><tr><th>Pé</th><th>Posição</th><th>Vão anterior</th></tr></thead><tbody>

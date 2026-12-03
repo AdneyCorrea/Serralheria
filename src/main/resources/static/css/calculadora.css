@@ -72,7 +72,14 @@ canvas { display: block; width: 100%; height: auto; }
 .abas button, .nota-vista button { background: transparent; color: #fff; font: inherit; border: 0; cursor: pointer; }
 .abas button { padding: 6px 13px; border-radius: 5px; font-weight: 650; font-size: 14px; }
 .abas button[aria-pressed="true"] { background: var(--laranja); color: #293329; }
-.prancheta svg { display: block; width: 100%; }
+.prancheta { aspect-ratio: 7 / 4; overflow: auto; scrollbar-width: thin; touch-action: none; user-select: none; }
+.prancheta svg { display: block; width: 100%; height: auto; }
+.prancheta.ampliada { cursor: grab; }
+.prancheta.ampliada:active { cursor: grabbing; }
+.ferramentas-perfil { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 8px 16px; }
+.ferramentas-perfil button { padding: 6px 10px; border: 1px solid #799587; border-radius: 5px; background: #19382e; color: #fff; cursor: pointer; font: inherit; }
+.ferramentas-perfil button:disabled { opacity: .45; }
+.ferramentas-perfil output { min-width: 5ch; text-align: center; font-variant-numeric: tabular-nums; }
 .prancheta polyline { fill: none; stroke-linejoin: round; }
 .prancheta .tubo { stroke: var(--laranja); }
 .prancheta .pe, .prancheta .piso { stroke: #c3dccc; }
@@ -82,7 +89,13 @@ canvas { display: block; width: 100%; height: auto; }
 .prancheta .projecao { stroke-dasharray: 3 4; opacity: .6; }
 .prancheta text { font: 16px Consolas, monospace; fill: #f5fff4; text-anchor: middle; paint-order: stroke; stroke: #1b332f; stroke-width: 4px; }
 .espaco { height: clamp(280px, 32vw, 410px); }
-.espaco canvas { width: 100%; height: 100%; touch-action: none; }
+.prancheta .nome-angular { font-size: 13px; }
+.espaco svg { cursor: grab; display: block; width: 100%; height: 100%; touch-action: none; }
+.prancheta .junta { color: #ffcf85; }
+.prancheta .apoio { color: #95e6ff; }
+.prancheta .lance { color: #dac0ff; }
+.prancheta path.angular { fill: none; stroke: currentColor; stroke-width: 3; }
+.prancheta text.angular { fill: currentColor; font: bold 18px Consolas, monospace; }
 .nota-vista, .estado-vista, .alerta-vista { padding: 12px 24px; line-height: 1.5; font-size: 13px; color: #d9e9dc; }
 .nota-vista { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
 .nota-vista button { text-decoration: underline; }
@@ -116,4 +129,8 @@ details a { color: #235b4a; text-underline-offset: 2px; }
   .rotulo { font-size: 13px; }
   .campos { gap: 16px 10px; }
   .hipotenusa b { font-size: 14px; }
+}
+
+@media (max-width: 560px) {
+  .prancheta { aspect-ratio: 7 / 5; }
 }

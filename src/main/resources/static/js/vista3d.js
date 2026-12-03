@@ -1,113 +1,123 @@
-import * as THREE from 'three';
-import { OrbitControls } from '../webjars/three/0.181.1/examples/jsm/controls/OrbitControls.js';
+// A projeção ortográfica usa as coordenadas do projeto em cm; Z é a largura do lance.
+export function montarVista3d(container, modelo) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 640 400');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Modelo 3D do corrimão com ' + modelo.pes.length + ' pés');
+  svg.style.touchAction = 'none';
+  container.replaceChildren(svg);
 
-// Anéis externos e internos, com interseção em meia-esquadria nas mudanças de direção.
-function tubo(trajeto, raio, parede) {
-  const pontos = trajeto.filter((p, i) => !i || p.x !== trajeto[i - 1].x || p.y !== trajeto[i - 1].y);
-  const vertices = [], indices = [], lados = 32;
-  const normais = pontos.slice(1).map((p, i) => new THREE.Vector2(
-    pontos[i].y - p.y, p.x - pontos[i].x).normalize());
-  for (let i = 0; i < pontos.length; i++) {
-    const entrada = normais[Math.max(0, i - 1)], saida = normais[Math.min(i, normais.length - 1)];
-    const normal = entrada.clone().add(saida).normalize();
-    normal.divideScalar(normal.dot(saida));
-    for (const r of [raio, raio - parede]) {
+  const faces = [];
+  function face(vertices, cor) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('fill', cor);
+    path.setAttribute('stroke', cor);
+    path.setAttribute('stroke-width', '.55');
+    path.setAttribute('stroke-linejoin', 'round');
+    faces.push({ vertices, path, profundidade: 0 });
+  }
+
+  const ultimo = modelo.piso.at(-1);
+  const largura = Math.min(ultimo.x * .45, 100);
+  const patamar = largura / 4;
+  const frente = largura * .12, fundo = frente - largura;
+  const piso = [{ x: -patamar, y: 0 }, ...modelo.piso, { x: ultimo.x + patamar, y: ultimo.y }];
+  for (let i = 1; i < piso.length; i++) {
+    const a = piso[i-1], b = piso[i];
+    face([[a.x,a.y,frente],[b.x,b.y,frente],[b.x,b.y,fundo],[a.x,a.y,fundo]],
+      a.x === b.x ? '#566f65' : '#93aa9f');
+    if (a.x === b.x) continue;
+    for (const z of [frente, fundo]) {
+      face([[a.x,a.y,z],[b.x,b.y,z],[b.x,-patamar/2,z],[a.x,-patamar/2,z]], '#617b70');
+    }
+  }
+  for (const p of [piso[0],piso.at(-1)]) {
+    face([[p.x,p.y,frente],[p.x,p.y,fundo],[p.x,-patamar/2,fundo],[p.x,-patamar/2,frente]], '#546e61');
+  }
+
+  const raio = modelo.diametroMm / 20;
+  function tubo(trajeto, matiz, saturacao) {
+    const pontos = trajeto.filter((p,i) => !i || p.x !== trajeto[i-1].x || p.y !== trajeto[i-1].y);
+    const normais = pontos.slice(1).map((p,i) => {
+      const dx = p.x-pontos[i].x, dy = p.y-pontos[i].y, comprimento = Math.hypot(dx,dy);
+      return [-dy/comprimento, dx/comprimento];
+    });
+    const lados = 16;
+    const aneis = pontos.map((p,i) => {
+      const a = normais[Math.max(0,i-1)], b = normais[Math.min(i,normais.length-1)];
+      const divisor = 1 + a[0]*b[0] + a[1]*b[1];
+      return Array.from({length:lados}, (_,k) => {
+        const ang = 2*Math.PI*k/lados, desloc = raio*Math.cos(ang)/divisor;
+        return [p.x+(a[0]+b[0])*desloc, p.y+(a[1]+b[1])*desloc, raio*Math.sin(ang)];
+      });
+    });
+    for (let i = 1; i < aneis.length; i++) {
       for (let k = 0; k < lados; k++) {
-        const a = k * Math.PI * 2 / lados, n = r * Math.cos(a);
-        vertices.push(pontos[i].x + normal.x * n, pontos[i].y + normal.y * n, r * Math.sin(a));
+        const j = (k+1)%lados, luz = 55 + 17*Math.cos(2*Math.PI*(k+.5)/lados-.6);
+        face([aneis[i-1][k],aneis[i-1][j],aneis[i][j],aneis[i][k]], 'hsl('+matiz+' '+saturacao+'% '+luz+'%)');
       }
     }
+    for (const anel of [aneis[0],aneis.at(-1)]) face(anel,'hsl('+matiz+' '+saturacao+'% 55%)');
   }
-  const face = (a,b,c,d) => indices.push(a,b,c, a,c,d);
-  for (let i = 0; i < pontos.length; i++) {
-    const inicio = i * 2 * lados;
-    for (let k = 0; k < lados; k++) {
-      const a = inicio + k, b = inicio + (k + 1) % lados;
-      if (i + 1 < pontos.length) {
-        face(a,b,b+2*lados,a+2*lados);
-        face(a+lados,a+3*lados,b+3*lados,b+lados);
-      }
-      if (i === 0) face(a,a+lados,b+lados,b);
-      if (i === pontos.length - 1) face(a,b,b+lados,a+lados);
+  tubo(modelo.eixo, 29, 90);
+  for (const pe of modelo.pes) tubo([pe.base,pe.topo], 152, 20);
+
+  const min = [Infinity,Infinity,Infinity], max = [-Infinity,-Infinity,-Infinity];
+  for (const {vertices} of faces) for (const p of vertices) {
+    for (let i=0; i<3; i++) { min[i]=Math.min(min[i],p[i]); max[i]=Math.max(max[i],p[i]); }
+  }
+  const centro = min.map((n,i)=>(n+max[i])/2);
+  let giro, elevacao, zoom, quadro = 0;
+  function renderizar() {
+    quadro = 0;
+    const cg=Math.cos(giro), sg=Math.sin(giro), ce=Math.cos(elevacao), se=Math.sin(elevacao);
+    const caixa = [Infinity,Infinity,-Infinity,-Infinity];
+    for (const f of faces) {
+      let soma=0;
+      f.tela = f.vertices.map(([x,y,z]) => {
+        x-=centro[0]; y-=centro[1]; z-=centro[2];
+        const lateral=x*cg-z*sg, dist=x*sg+z*cg, vertical=dist*se-y*ce;
+        soma+=dist*ce+y*se;
+        caixa[0]=Math.min(caixa[0],lateral); caixa[2]=Math.max(caixa[2],lateral);
+        caixa[1]=Math.min(caixa[1],vertical); caixa[3]=Math.max(caixa[3],vertical);
+        return [lateral,vertical];
+      });
+      f.profundidade=soma/f.vertices.length;
     }
+    const escala=zoom*Math.min(568/(caixa[2]-caixa[0]),332/(caixa[3]-caixa[1]));
+    const ox=320-escala*(caixa[0]+caixa[2])/2, oy=200-escala*(caixa[1]+caixa[3])/2;
+    const fragmento=document.createDocumentFragment();
+    for (const f of faces.sort((a,b)=>a.profundidade-b.profundidade)) {
+      const linha=f.tela.map(([x,y])=>(ox+x*escala).toFixed(2)+','+(oy+y*escala).toFixed(2)).join(' ');
+      f.path.setAttribute('d','M'+linha+'Z');
+      fragmento.append(f.path);
+    }
+    svg.append(fragmento);
   }
-  const geometria = new THREE.BufferGeometry();
-  geometria.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  geometria.setIndex(indices);
-  geometria.computeVertexNormals();
-  return geometria;
-}
-
-export function montarVista3d(container, m) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.domElement.setAttribute('aria-label', 'Modelo tridimensional do lance com ' + m.pes.length + ' pés');
-  container.replaceChildren(renderer.domElement);
-  const cena = new THREE.Scene(), grupo = new THREE.Group();
-  cena.add(grupo);
-  function malha(geometria, cor) {
-    const material = new THREE.MeshStandardMaterial({ color: cor, side: THREE.DoubleSide, roughness: 0.58 });
-    const mesh = new THREE.Mesh(geometria, material);
-    grupo.add(mesh);
-    return mesh;
-  }
-  const raio = m.diametroMm / 20, parede = m.paredeMm / 10;
-  malha(tubo(m.eixo, raio, parede), 0xffad71);
-  for (const pe of m.pes) malha(tubo([pe.base, pe.topo], raio, parede), 0xb3cfc1);
-  // A largura dá contexto à vista espacial. Não entra nas medidas do corrimão.
-  const fim = m.piso.at(-1), largura = Math.min(fim.x * 0.45, 100);
-  const patamar = Math.max(largura * .25, raio * 2);
-  const perfil = new THREE.Shape();
-  perfil.moveTo(-patamar, 0);
-  for (const p of m.piso) perfil.lineTo(p.x, p.y);
-  perfil.lineTo(fim.x + patamar, fim.y);
-  perfil.lineTo(fim.x + patamar, -patamar / 2);
-  perfil.lineTo(-patamar, -patamar / 2);
-  perfil.closePath();
-  const piso = malha(new THREE.ExtrudeGeometry(perfil, { depth: largura, bevelEnabled: false }), 0x647d72);
-  piso.position.z = -largura * .88;
-  const bordas = new THREE.LineSegments(new THREE.EdgesGeometry(piso.geometry),
-    new THREE.LineBasicMaterial({ color: 0xabc6b8 }));
-  piso.add(bordas);
-  cena.add(new THREE.HemisphereLight(0xfff8e9, 0x849b93, 2.25));
-  const luz = new THREE.DirectionalLight(0xffffff, 2.4);
-  luz.position.set(-3, 6, 4);
-  cena.add(luz);
-
-  const limites = new THREE.Box3().setFromObject(grupo);
-  const esfera = limites.getBoundingSphere(new THREE.Sphere());
-  const raioCena = esfera.radius;
-  const camera = new THREE.OrthographicCamera(-1,1,1,-1, raioCena * .001, raioCena * 15);
-  const controle = new OrbitControls(camera, renderer.domElement);
-  controle.minZoom = .25;
-  controle.maxZoom = 25;
-  controle.target.copy(esfera.center);
-  camera.position.copy(esfera.center).add(new THREE.Vector3(1, .65, 2.5).normalize().multiplyScalar(raioCena * 4));
-  controle.update();
-  controle.saveState();
-  function renderizar() { renderer.render(cena, camera); }
-  function ajustar() {
-    const w = container.clientWidth, h = container.clientHeight;
-    if (!w || !h) return;
-    const aspecto = w / h, altura = raioCena * 1.08 / Math.min(1, aspecto);
-    Object.assign(camera, { left: -altura * aspecto, right: altura * aspecto, top: altura, bottom: -altura });
-    camera.updateProjectionMatrix();
-    renderer.setSize(w,h,false);
-    renderizar();
-  }
-  controle.addEventListener('change', renderizar);
-  const tamanho = new ResizeObserver(ajustar);
-  tamanho.observe(container);
-  ajustar();
-  return {
-    centralizar() { controle.reset(); renderizar(); },
-    fechar() {
-      tamanho.disconnect();
-      controle.dispose();
-      grupo.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
-      renderer.dispose();
-      renderer.forceContextLoss();
-      renderer.domElement.remove();
+  function atualizar() { if (!quadro) quadro=requestAnimationFrame(renderizar); }
+  function centralizar() { giro=.43; elevacao=.37; zoom=1; atualizar(); }
+  function ampliar(fator) { zoom=Math.max(.35,Math.min(8,zoom*fator)); atualizar(); }
+  const dedos = new Map();
+  const distancia = () => { const [a,b]=dedos.values(); return Math.hypot(a.x-b.x,a.y-b.y); };
+  svg.onpointerdown = e => {
+    svg.setPointerCapture(e.pointerId);
+    dedos.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  };
+  svg.onpointermove = e => {
+    const anterior=dedos.get(e.pointerId);
+    if (!anterior) return;
+    const antes=dedos.size===2 ? distancia() : 0;
+    dedos.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (dedos.size===2 && antes>0) ampliar(distancia()/antes);
+    else {
+      giro+=(e.clientX-anterior.x)*.009;
+      elevacao=Math.max(.04,Math.min(1.45,elevacao+(e.clientY-anterior.y)*.008));
+      atualizar();
     }
   };
+  svg.onlostpointercapture = e => dedos.delete(e.pointerId);
+  svg.onwheel = e => { e.preventDefault(); ampliar(Math.exp(-e.deltaY*.0015)); };
+  centralizar();
+  return { centralizar, fechar() { cancelAnimationFrame(quadro); svg.remove(); } };
 }
