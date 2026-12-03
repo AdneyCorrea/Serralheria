@@ -92,7 +92,7 @@ export function navegarPerfil(svg, informarZoom) {
 }
 
 // Todas as cotas usam as mesmas coordenadas (cm) que a vista 3D.
-export function desenharPerfil(svg, modelo, hipotenusa, indicePe) {
+export function desenharPerfil(svg, modelo, hipotenusa) {
   svg.replaceChildren();
   const { piso, eixo, pes } = modelo;
   const fim = piso.at(-1);
@@ -138,9 +138,9 @@ export function desenharPerfil(svg, modelo, hipotenusa, indicePe) {
     elemento('polyline', { points: lista.map(p => x(p.x) + ',' + y(p.y)).join(' '),
       class: classe, 'stroke-width': espessura });
   }
-  perfil(piso, 'piso', 2);
+  perfil([{x:eixo[0].x,y:0}, ...piso, {x:eixo.at(-1).x,y:fim.y}], 'piso', 2);
   const tubo = Math.max(1, 2 * raio * s);
-  pes.forEach((pe, i) => perfil([pe.base, pe.topo], i === indicePe ? 'pe selecionado' : 'pe', tubo));
+  pes.forEach(pe => perfil([pe.base, pe.topo], 'pe', tubo));
   perfil(eixo, 'tubo', tubo);
   function marcarAngulo(ponto, inicio, final, nome, classe) {
     const cx = x(ponto.x), cy = y(ponto.y), rad = Math.PI / 180;
@@ -161,32 +161,25 @@ export function desenharPerfil(svg, modelo, hipotenusa, indicePe) {
     descricao.textContent = nome;
     rotulo.append(descricao);
   }
-  const apoio = pes[indicePe ?? Math.floor(pes.length / 2)];
+  const apoio = pes[Math.floor(pes.length / 2)];
   const inclinacao = modelo.anguloCorrimaoChao;
   const t = apoio.base.x <= fim.x / 2 ? .8 : .15;
   const pontoLance = { x: eixo[1].x + fim.x*t, y: eixo[1].y + fim.y*t };
   function desenharAngulos() {
-    marcarAngulo(apoio.topo, inclinacao + 180, modelo.anguloPeChao + 180, 'Descida', 'junta');
-    marcarAngulo(apoio.topo, modelo.anguloPeChao + 180, inclinacao + 360, 'Subida', 'junta');
+    const anguloLocal = apoio.base.x < 0 || apoio.base.x > fim.x ? 0 : inclinacao;
+    marcarAngulo(apoio.topo, anguloLocal + 180, modelo.anguloPeChao + 180, 'Descida', 'junta');
+    marcarAngulo(apoio.topo, modelo.anguloPeChao + 180, anguloLocal + 360, 'Subida', 'junta');
     marcarAngulo(apoio.base, 0, modelo.anguloPeChao, 'Pé × horizontal', 'apoio');
     marcarAngulo(pontoLance, 0, inclinacao, 'Inclinação', 'lance');
   }
-  if (indicePe !== null) {
-    const pe = pes[indicePe];
-    const anterior = pes[indicePe - 1];
-    if (anterior) horizontal(anterior.base.x, pe.base.x, pe.base.y, 374,
-      'Vão ' + fmt(pe.base.x - anterior.base.x));
-    vertical(pe.base.x, pe.base.y, pe.topo.y, 62, 'Altura ' + fmt(modelo.alturaPeCm));
-    const cx = x(pe.base.x), cy = y(pe.base.y);
-    texto((cx + x(pe.topo.x))/2 - 10, (cy + y(pe.topo.y))/2,
-      fmt(modelo.comprimentoPeCm) + ' cm', modelo.anguloPeChao > 90 ? 180-modelo.anguloPeChao : -modelo.anguloPeChao);
-    desenharAngulos();
-    return;
+  for (let i = 1; i < pes.length; i++) {
+    const anterior = pes[i - 1].base, atual = pes[i].base;
+    horizontal(anterior.x, atual.x, atual.y, 357, fmt(atual.x - anterior.x));
   }
   horizontal(0, fim.x, 0, 378, 'Base ' + fmt(fim.x));
   vertical(fim.x, 0, fim.y, 662, 'Desnível ' + fmt(fim.y));
   const pe = pes[0];
-  vertical(pe.base.x, pe.base.y, pe.topo.y, 62, 'Altura ' + fmt(modelo.alturaPeCm));
+  vertical(pe.base.x, pe.base.y, pe.topo.y, 62, 'Altura do pé ' + fmt(pe.topo.y - pe.base.y));
   horizontal(eixo[0].x, eixo[1].x, eixo[0].y, y(eixo[0].y) - 26, 'Inicial ' + fmt(eixo[1].x - eixo[0].x) + ' cm');
   horizontal(eixo[2].x, eixo[3].x, eixo[2].y, y(eixo[2].y) - 26, 'Final ' + fmt(eixo[3].x - eixo[2].x) + ' cm');
   texto((x(eixo[1].x) + x(eixo[2].x)) / 2, (y(eixo[1].y) + y(eixo[2].y)) / 2 - 10,

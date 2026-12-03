@@ -12,48 +12,60 @@ import projects.correa.serralheria.exceptions.MedidaInvalidaException;
 
 class GeometriaCorrimaoTests {
 
-	private MedidasCorrimao medidas(String tipo, String referencia, String angulo, String pes, String diametro) {
+	private MedidasCorrimao medidas(String tipo, String pes, String diametro) {
 		var c = new Configuracao(tipo, new BigDecimal("60"), new BigDecimal(diametro),
-				new BigDecimal(pes), new BigDecimal("5"), referencia, new BigDecimal(angulo));
+				new BigDecimal(pes), new BigDecimal("5"));
 		return new MedidasCorrimao(new BigDecimal("200"), new BigDecimal("100"),
 				new BigDecimal("30"), new BigDecimal("35"), c);
 	}
 
 	@Test
-	void distribuiPesNasQuinasEInclinaTodosPeloMesmoAngulo() {
-		var m = GeometriaCorrimao.construir(medidas("Escada", "horizontal", "60", "3", "40"));
-		assertThat(m.pes()).hasSize(3);
-		assertThat(m.pes().get(1).base().x()).isEqualTo(120);
-		assertThat(m.comprimentoPeCm()).isCloseTo(60 / Math.sin(Math.PI/3), within(1e-9));
-		for (var pe : m.pes()) {
-			assertThat(m.piso()).contains(pe.base());
-			assertThat(pe.topo().x() - pe.base().x()).isCloseTo(60 / Math.sqrt(3), within(1e-9));
-			assertThat(pe.topo().y() - pe.base().y()).isEqualTo(60);
-		}
-		assertThat(m.eixo().get(1)).isEqualTo(m.pes().getFirst().topo());
-		assertThat(m.eixo().get(2)).isEqualTo(m.pes().getLast().topo());
+	void apoiaOsPesNoCentroDosPatamaresSelecionados() {
+		var original = medidas("Escada", "3", "40");
+		var c = original.configuracao();
+		var medidas = new MedidasCorrimao(original.baseCm(), original.desnivelCm(),
+				original.prolongamentoInicialCm(), original.prolongamentoFinalCm(),
+				new Configuracao(c.tipo(), c.alturaPeCm(), c.diametroMm(), c.quantidadePes(), c.degraus(), true, true));
+		var modelo = GeometriaCorrimao.construir(medidas);
+		assertThat(modelo.pes().getFirst().base().x()).isEqualTo(-15);
+		assertThat(modelo.pes().getLast().base().x()).isEqualTo(217.5);
+		assertThat(modelo.pes().getFirst().topo().y()).isEqualTo(modelo.eixo().getFirst().y());
+		assertThat(modelo.pes().getLast().topo().y()).isEqualTo(modelo.eixo().getLast().y());
 	}
 
 	@Test
-	void calculaAnguloComOChaoAPartirDoCorrimao() {
-		var m = GeometriaCorrimao.construir(medidas("Rampa", "corrimao", "80", "1", "38.1"));
+	void centralizaPesNosPisosDosDegrausEMantemPesVerticais() {
+		var m = GeometriaCorrimao.construir(medidas("Escada", "3", "40"));
+		assertThat(m.pes()).hasSize(3);
+		assertThat(m.pes().get(1).base().x()).isEqualTo(100);
+		assertThat(m.comprimentoPeCm()).isEqualTo(60);
+		for (var pe : m.pes()) {
+			assertThat(pe.base().x() % 40).isEqualTo(20);
+			assertThat(pe.base().y()).isEqualTo(Math.floor(pe.base().x() / 40) * 20);
+			assertThat(pe.topo().y()).isEqualTo(m.eixo().get(1).y() + pe.topo().x() / 2);
+			assertThat(pe.topo().x() - pe.base().x()).isZero();
+			assertThat(pe.topo().y() - pe.base().y()).isEqualTo(60);
+		}
+	}
+
+	@Test
+	void calculaAnguloEntrePeVerticalECorrimao() {
+		var m = GeometriaCorrimao.construir(medidas("Rampa", "1", "38.1"));
 		assertThat(m.diametroMm()).isEqualTo(38.1);
-		assertThat(m.anguloPeCorrimao()).isCloseTo(80, within(1e-9));
+		assertThat(m.anguloPeCorrimao()).isCloseTo(63.434949, within(.000001));
 		assertThat(m.pes()).hasSize(1);
 		assertThat(m.pes().getFirst().base().x()).isEqualTo(100);
-		assertThat(m.anguloPeChao()).isCloseTo(106.565051, within(.000001));
-		assertThat(m.pes().getFirst().topo().x()).isLessThan(100);
+		assertThat(m.anguloPeChao()).isEqualTo(90);
+		assertThat(m.pes().getFirst().topo().x()).isEqualTo(100);
 		assertThat(m.piso()).hasSize(2);
 	}
 
 	@Test
 	void rejeitaGeometriaIncompativel() {
 		for (var medidas : new MedidasCorrimao[] {
-				medidas("Rampa", "horizontal", "20", "3", "40"),
-				medidas("Escada", "corrimao", "170", "3", "40"),
-				medidas("Rampa", "horizontal", "90", "3", "0"),
-				medidas("Escada", "horizontal", "90", "7", "40"),
-				medidas("Rampa", "horizontal", "90", "2.5", "40") }) {
+				medidas("Rampa", "3", "0"),
+				medidas("Escada", "6", "40"),
+				medidas("Rampa", "2.5", "40") }) {
 			assertThatThrownBy(() -> GeometriaCorrimao.construir(medidas))
 					.isInstanceOf(MedidaInvalidaException.class);
 		}

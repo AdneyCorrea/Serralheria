@@ -22,7 +22,7 @@ export function montarVista3d(container, modelo) {
   const largura = Math.min(ultimo.x * .45, 100);
   const patamar = largura / 4;
   const frente = largura * .12, fundo = frente - largura;
-  const piso = [{ x: -patamar, y: 0 }, ...modelo.piso, { x: ultimo.x + patamar, y: ultimo.y }];
+  const piso = [{ x: Math.min(-patamar, modelo.eixo[0].x), y: 0 }, ...modelo.piso, { x: Math.max(ultimo.x + patamar, modelo.eixo.at(-1).x), y: ultimo.y }];
   for (let i = 1; i < piso.length; i++) {
     const a = piso[i-1], b = piso[i];
     face([[a.x,a.y,frente],[b.x,b.y,frente],[b.x,b.y,fundo],[a.x,a.y,fundo]],

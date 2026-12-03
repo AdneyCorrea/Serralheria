@@ -26,35 +26,52 @@ final class GeometriaCorrimao {
 		double diametro = positivo("diametroMm", c.diametroMm());
 		int degraus = escada ? inteiro("degraus", c.degraus(), 200) : 0;
 		int quantidade = inteiro("quantidadePes", c.quantidadePes(), 200);
-		if (escada && quantidade > degraus + 1) {
-			throw invalida("quantidadePes", "Há mais pés que quinas disponíveis, incluindo o patamar superior.");
+		boolean patamarInicial = escada && c.primeiroNoPatamar();
+		boolean patamarFinal = escada && quantidade > 1 && c.ultimoNoPatamar();
+		int primeiro = patamarInicial ? -1 : 0;
+		int ultimo = patamarFinal ? degraus : degraus - 1;
+		double inicio = medidas.prolongamentoInicialCm().doubleValue();
+		double fim = medidas.prolongamentoFinalCm().doubleValue();
+		if (escada && quantidade > ultimo - primeiro + 1) {
+			throw invalida("quantidadePes", "Há mais pés que pisos e patamares selecionados.");
+		}
+		if (patamarInicial && inicio == 0) {
+			throw invalida("prolongamentoInicialCm", "Informe um prolongamento inicial para apoiar o pé no patamar.");
+		}
+		if (patamarFinal && fim == 0) {
+			throw invalida("prolongamentoFinalCm", "Informe um prolongamento final para apoiar o pé no patamar.");
+		}
+
+		double alturaEixo = escada ? altura - desnivel / (2 * degraus) : altura;
+		if ((patamarInicial || patamarFinal) && alturaEixo <= 0) {
+			throw invalida("alturaPeCm", "A altura deve ser maior que meio espelho para apoiar o pé no patamar.");
 		}
 
 		double inclinacao = Math.toDegrees(Math.atan2(desnivel, base));
-		double informado = positivo("anguloGraus", c.anguloGraus());
-		double anguloPe = switch (c.referenciaAngular() == null ? "" : c.referenciaAngular()) {
-			case "horizontal" -> informado;
-			case "corrimao" -> inclinacao + informado;
-			default -> throw invalida("referenciaAngular", "Escolha a referência do ângulo do pé.");
-		};
-		if (anguloPe <= inclinacao || anguloPe >= 180) {
-			throw invalida("anguloGraus", "O pé deve sair acima da linha do lance e formar menos de 180° com o chão horizontal.");
-		}
-		double deslocamento = anguloPe == 90 ? 0 : altura / Math.tan(Math.toRadians(anguloPe));
 		var pes = new ArrayList<Pe>();
 		for (int i = 0; i < quantidade; i++) {
-			double t = quantidade == 1 ? 0.5 : (double) i / (quantidade - 1);
+			double fracao = (i + 0.5) / quantidade;
+			var origem = new Ponto(fracao * base, fracao * desnivel);
+			double topo = origem.y() + altura;
 			if (escada) {
-				t = (double) Math.round(t * degraus) / degraus;
+				int degrau = quantidade == 1 ? primeiro
+						: primeiro + (int) Math.round((double) i * (ultimo - primeiro) / (quantidade - 1));
+				if (degrau == -1) {
+					origem = new Ponto(-inicio / 2, 0);
+					topo = alturaEixo;
+				} else if (degrau == degraus) {
+					origem = new Ponto(base + fim / 2, desnivel);
+					topo = desnivel + alturaEixo;
+				} else {
+					origem = new Ponto(base * (degrau + 0.5) / degraus, desnivel * degrau / degraus);
+					topo = origem.y() + altura;
+				}
 			}
-			var origem = new Ponto(t * base, t * desnivel);
-			pes.add(new Pe(origem, new Ponto(origem.x() + deslocamento, origem.y() + altura)));
+			pes.add(new Pe(origem, new Ponto(origem.x(), topo)));
 		}
-		double inicio = medidas.prolongamentoInicialCm().doubleValue();
-		double fim = medidas.prolongamentoFinalCm().doubleValue();
-		var eixo = List.of(new Ponto(deslocamento - inicio, altura), new Ponto(deslocamento, altura),
-				new Ponto(base + deslocamento, desnivel + altura),
-				new Ponto(base + deslocamento + fim, desnivel + altura));
+		var eixo = List.of(new Ponto(-inicio, alturaEixo), new Ponto(0, alturaEixo),
+				new Ponto(base, desnivel + alturaEixo),
+				new Ponto(base + fim, desnivel + alturaEixo));
 		var piso = new ArrayList<Ponto>();
 		piso.add(new Ponto(0, 0));
 		for (int i = 1; i <= degraus; i++) {
@@ -65,8 +82,8 @@ final class GeometriaCorrimao {
 		if (!escada) {
 			piso.add(new Ponto(base, desnivel));
 		}
-		return new ModeloCorrimao(piso, eixo, pes, altura, Math.hypot(altura, deslocamento),
-				diametro, inclinacao, anguloPe, anguloPe - inclinacao);
+		return new ModeloCorrimao(piso, eixo, pes, altura, altura,
+				diametro, inclinacao, 90, 90 - inclinacao);
 	}
 
 	private static double positivo(String campo, BigDecimal valor) {
