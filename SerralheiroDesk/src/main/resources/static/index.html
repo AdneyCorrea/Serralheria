@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Calculadora de corrimão · SerralheiroDesk</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/workspace.css">
+  <link rel="icon" href="assets/logo.svg">
+  <script defer src="webjars/vue/3.5.46/dist/vue.global.prod.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body data-tela="inicio">
+  <header class="topo">
+    <div class="barra">
+      <a class="marca" href="#inicio" aria-label="SerralheiroDesk, início"><img class="logo-serralheirodesk" src="assets/logo.svg" alt="">SerralheiroDesk</a>
+      <nav aria-label="Navegação"><a href="#inicio">Início</a><a href="#calculadora">Calculadora</a><a href="#referencias">Referências</a></nav>
+    </div>
+  </header>
+  <section id="inicio" aria-labelledby="titulo-inicio">
+    <div class="capa-oficina"><div class="titulo-oficina"><img class="logo-serralheirodesk" src="assets/logo.svg" alt=""><h1 id="titulo-inicio">Projetos de<br>corrimão</h1></div>
+      <svg class="perfil-oficina" viewBox="0 0 400 220" fill="none" aria-hidden="true">
+        <g stroke="#94A3B8" stroke-width="2"><path d="M12 201h53v-20h45v-20h45v-20h45v-20h45v-20h45V81h75"/><path d="M44 200V132m113 11V82m136 0V22"/></g>
+        <path class="traco-oficina" d="M17 132h27L293 22h69" stroke="#2563EB" stroke-width="7" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <h2>Escolha o tipo de lance</h2>
+    <div class="menu-projetos"><a href="#escada"><img src="assets/icons/escada.svg" alt=""><strong>Escada</strong><span>Degraus, espelhos e patamares</span></a><a href="#rampa"><img src="assets/icons/rampa.svg" alt=""><strong>Rampa</strong><span>Inclinação e distribuição dos pés</span></a></div>
+  </section>
+  <main id="calculadora">
+    <h1>Calculadora de corrimão</h1>
+
+    <noscript>Ative o JavaScript para utilizar a calculadora.</noscript>
+    <div id="app" v-cloak>
+      <div class="fluxo">
+        <form class="painel etapa" v-if="fase === 'etapas'" @submit.prevent="avancar">
+          <p class="passo">{{ tipo }} · Etapa {{ etapa+1 }} de {{ perguntas.length }}</p>
+          <progress :value="etapa+1" :max="perguntas.length" aria-label="Progresso"></progress>
+          <div class="pergunta-area" :style="{'--entrada': sentidoEtapa}">
+            <transition name="pergunta"><div class="pergunta-corpo" :key="pergunta.id">
+          <label :for="pergunta.id">{{ pergunta.nome }}</label>
+          <select v-if="pergunta.opcoes" :id="pergunta.id" :value="String(pergunta.id === 'primeiroNoPatamar' ? primeiroNoPatamar : ultimoNoPatamar)" @change="pergunta.id === 'primeiroNoPatamar' ? primeiroNoPatamar = $event.target.value === 'true' : ultimoNoPatamar = $event.target.value === 'true'">
+            <option v-for="(opcao,i) in pergunta.opcoes" :value="String(Boolean(i))">{{ opcao }}</option>
+          </select>
+          <span v-else class="entrada"><input ref="resposta" :key="pergunta.id" :id="pergunta.id" v-model="medidas[pergunta.id]" :inputmode="pergunta.inteiro ? 'numeric' : 'decimal'" @focus="$event.target.select()" @input="erro=''"><span>{{ pergunta.unidade }}</span></span>
+            </div></transition>
+          </div>
+          <p v-if="erro" class="aviso" role="alert">{{ erro }}</p>
+          <div class="acoes-etapa"><button v-if="etapa" type="button" class="acao-base" @click="voltarEtapa" :disabled="carregando">Voltar</button><button class="calcular" :disabled="carregando">{{ etapa+1 === perguntas.length ? 'Gerar projeto' : 'Continuar' }}</button></div>
+        </form>
+        <section v-if="fase === 'edicao'" class="painel formulario">
+          <form @submit.prevent="calcular">
+            <h2>Medidas do lance</h2>
+            <fieldset class="tipo"><legend>Tipo de lance</legend>
+              <label v-for="opcao in ['Escada', 'Rampa']" :key="opcao">
+                <input type="radio" v-model="tipo" :value="opcao" name="tipo" @change="editar"><span>{{ opcao }}</span>
+              </label>
+            </fieldset>
+            <div class="campos"><label v-for="c in camposLance" :key="c.id" :for="c.id">
+                <span class="rotulo">{{ c.nome }}</span>
+                <span class="entrada"><input :id="c.id" type="text" :inputmode="c.inteiro ? 'numeric' : 'decimal'"
+                  v-model="medidas[c.id]" @input="editar" :aria-invalid="campoErro === c.id"
+                  :aria-describedby="campoErro === c.id ? 'erro' : undefined"><span>{{ c.unidade }}</span></span>
+              </label></div>
+            <template v-if="tipo === 'Escada'">
+              <h2 class="subtitulo">Medidas do degrau</h2>
+            <div class="campos"><label v-for="c in camposDegrau" :key="c.id" :for="c.id">
+                <span class="rotulo">{{ c.nome }}</span>
+                <span class="entrada"><input :id="c.id" type="text" :inputmode="c.inteiro ? 'numeric' : 'decimal'"
+                  v-model="medidas[c.id]" @input="editar" :aria-invalid="campoErro === c.id"
+                  :aria-describedby="campoErro === c.id ? 'erro' : undefined"><span>{{ c.unidade }}</span></span>
+              </label></div>
+              <p class="ajuda"><button type="button" class="acao-base" @click="usarBaseDosDegraus">Usar base calculada pelos degraus</button></p>
+              <p class="ajuda">O número de espelhos é o desnível dividido pela altura de referência, arredondado para cima. A altura final é distribuída igualmente para atingir o desnível informado.</p>
+              <p v-if="modelo" class="ajuda" role="status"><strong>{{ (modelo.piso.length - 1) / 2 }} espelhos</strong> de {{ fmt(modelo.piso.at(-1).y / ((modelo.piso.length - 1) / 2)) }} cm. Piso no desenho de {{ fmt(modelo.piso.at(-1).x / ((modelo.piso.length - 1) / 2)) }} cm.</p>
+            </template>
+            <h2 class="subtitulo">Pés e tubo</h2>
+            <div class="campos"><label v-for="c in camposTubo" :key="c.id" :for="c.id">
+                <span class="rotulo">{{ c.nome }}</span>
+                <span class="entrada"><input :id="c.id" type="text" :inputmode="c.inteiro ? 'numeric' : 'decimal'"
+                  v-model="medidas[c.id]" @input="editar" :aria-invalid="campoErro === c.id"
+                  :aria-describedby="campoErro === c.id ? 'erro' : undefined"><span>{{ c.unidade }}</span></span>
+              </label></div>
+            <template v-if="tipo === 'Escada'">
+              <label class="seletor">Iniciar primeiro pé no
+                <select v-model="primeiroNoPatamar" @change="editar"><option :value="true">Base (chão)</option><option :value="false">1º degrau</option></select>
+              </label>
+              <label v-if="Number(medidas.quantidadePes) > 1" class="seletor">Terminar último pé no
+                <select v-model="ultimoNoPatamar" @change="editar"><option :value="false">Último degrau</option><option :value="true">Patamar</option></select>
+              </label>
+            </template>
+            <p class="ajuda">A altura do pé é vertical, da fixação ao eixo do tubo. A espessura é o diâmetro externo do tubo redondo, em milímetros. O desenho usa a mesma seção nos pés.</p>
+            <p v-if="erro" id="erro" class="aviso" role="alert">{{ erro }}</p>
+            <button class="calcular" type="submit" :disabled="carregando">{{ carregando ? 'Atualizando…' : 'Salvar alterações' }}</button>
+          </form>
+        </section>
+        <section v-if="fase === 'projeto'" class="desenho" aria-label="Visualização do projeto">
+          <div class="cabecalho-desenho"><h2>{{ vista === '2D' ? 'Perfil cotado' : 'Modelo espacial' }}</h2>
+            <button type="button" class="editar-projeto" @click="abrirEdicao">Editar</button>
+            <div class="abas" role="group" aria-label="Visualização"><button v-for="v in ['2D','3D']" :key="v"
+              @click="vista = v" :aria-pressed="vista === v">{{ v }}</button></div>
+          </div>
+          <template v-if="modelo">
+            <div class="resultado" aria-live="polite">
+              <div><h3>Comprimento por corrimão</h3><strong>{{ fmt(resultado.comprimentoPorCorrimaoCm) }} <small>cm</small></strong></div>
+              <div class="hipotenusa"><h3>Trecho inclinado</h3><b>{{ fmt(resultado.hipotenusaCm) }} cm</b></div>
+            </div>
+            <div v-if="vista === '2D'" class="ferramentas-perfil" role="group" aria-label="Zoom do perfil">
+              <button type="button" aria-label="Diminuir zoom" @click="cena?.ampliar(0.8)" :disabled="zoomPerfil <= 1">−</button>
+              <output aria-label="Zoom atual">{{ Math.round(zoomPerfil * 100) }}%</output>
+              <button type="button" aria-label="Aumentar zoom" @click="cena?.ampliar(1.25)" :disabled="zoomPerfil >= 6">+</button>
+              <button type="button" @click="cena?.ajustar()">Ajustar à tela</button>
+            </div>
+            <div v-if="vista === '2D'" class="prancheta" tabindex="0" aria-label="Perfil cotado. Use a roda do mouse ou a pinça para ampliar e arraste para mover.">
+              <svg ref="perfil" viewBox="0 0 700 400" role="img" aria-label="Perfil proporcional com base, desnível, altura, trecho inclinado e prolongamentos em centímetros"></svg>
+            </div>
+            <template v-else>
+              <div ref="espaco" class="espaco"></div>
+              <p v-if="erro3d" class="alerta-vista" role="alert">{{ erro3d }}</p>
+            </template>
+            <div class="nota-vista" v-if="vista === '3D'">
+              <span>Arraste para girar. Use a roda ou a pinça para zoom. Largura do piso ilustrativa.</span>
+              <button @click="cena?.centralizar()">Centralizar</button>
+            </div>
+            <div class="nota-vista" v-else><span>Cotas em cm · medidas entre eixos</span>
+            </div>
+            <div class="ficha">
+              <h3>Medidas dos pés</h3>
+              <dl><dt>Altura de referência no degrau ou na rampa</dt><dd>{{ fmt(modelo.comprimentoPeCm) }} cm</dd>
+                <dt>Espessura do corrimão</dt><dd>{{ fmt(modelo.diametroMm) }} mm</dd></dl>
+              <details><summary>Posição dos {{ modelo.pes.length }} pés</summary>
+                <p>{{ tipo === 'Escada' ? 'Primeiro e último pés nas posições escolhidas, com vãos iguais entre os apoios.' : 'Fixações no centro de faixas iguais da rampa.' }} Distâncias horizontais a partir do início do lance.</p>
+                <table><thead><tr><th>Pé</th><th>Posição</th><th>Altura até o eixo</th><th>Vão anterior</th></tr></thead><tbody>
+                  <tr v-for="(pe,i) in modelo.pes" :key="i"><td>{{ i+1 }}</td><td>{{ fmt(pe.base.x) }} cm</td>
+                    <td>{{ fmt(pe.topo.y - pe.base.y) }} cm</td><td>{{ i ? fmt(pe.base.x - modelo.pes[i-1].base.x) + ' cm' : '—' }}</td></tr>
+                </tbody></table>
+              </details>
+            </div>
+            <ul v-if="resultado.observacoes.length" class="alertas" role="status"><li v-for="item in resultado.observacoes" :key="item">{{ item }}</li></ul>
+          </template>
+          <p v-else class="estado-vista" role="status">{{ carregando ? 'Calculando o modelo…' : 'Confira as medidas para visualizar o projeto.' }}</p>
+        </section>
+      </div>
+    </div>
+    <section id="referencias">
+      <h2>Referências para a obra</h2>
+      <details open><summary>Alturas e prolongamentos</summary><p>Para escadas e rampas acessíveis, a NBR 9050 prevê corrimãos dos dois lados, a 70 e 92 cm, e prolongamento mínimo de 30 cm em cada extremidade. Na escada, confira as alturas na vertical entre a quina do degrau e o topo do corrimão. <a href="https://macae.rj.gov.br/midia/uploads/NBR%209050_2020.pdf#page=76">ABNT NBR 9050, item 6.9.3.2 ↗</a></p></details>
+      <details><summary>Patamares, curvas e fabricação</summary><p>A estimativa vale para um único corrimão em um lance reto com duas pontas horizontais. Em lances consecutivos, meça o percurso contínuo no patamar e conte cada trecho uma vez. Para definir o corte, detalhe curvas, retornos, conexões e perdas com o responsável técnico. <a href="https://macae.rj.gov.br/midia/uploads/NBR%209050_2020.pdf#page=77">ABNT NBR 9050, item 6.9.3 ↗</a></p></details>
+      <details><summary>Conferência do projeto</summary><p>O cálculo cobre a geometria e compara os prolongamentos com a referência brasileira de acessibilidade. Confira empunhadura, afastamentos, fixações, guarda-corpos e requisitos de saída de emergência conforme o uso da edificação, o município e o Corpo de Bombeiros do estado. <a href="https://www.abntcatalogo.com.br/sebrae/norma.aspx?Q=R0xSeFNpSnIxMU1USVo2d3dhNnA2TDRYZGpWR0htRitnZEd4L29wR3k5cz0%3D">NBR 9050:2020, versão corrigida em 2021 ↗</a></p></details>
+    </section>
+  </main>
+</body>
+</html>
