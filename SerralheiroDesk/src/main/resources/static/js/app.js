@@ -6,7 +6,7 @@ Vue.createApp({
   data() {
     return {
       fase: 'etapas', sentidoEtapa: '16px', etapa: 0, tipo: 'Escada', primeiroNoPatamar: false, ultimoNoPatamar: false, vista: '2D',
-      medidas: { baseCm: '240', desnivelCm: '120', pisoDegrauCm: '30', alturaDegrauCm: '15',
+      medidas: { pavimentos: '1', patamarCm: '120', baseCm: '240', desnivelCm: '120', pisoDegrauCm: '30', alturaDegrauCm: '15',
         prolongamentoInicialCm: '30', prolongamentoFinalCm: '30', alturaPeCm: '90',
         diametroMm: '40', quantidadePes: '3' },
       resultado: null, erro: '', campoErro: '', erro3d: '', carregando: false,
@@ -14,7 +14,9 @@ Vue.createApp({
     };
   },
   computed: {
-    camposLance() { return [base, desnivel, ...prolongamentos]; },
+    camposLance() { const campos = [{id:'pavimentos', nome:'Pavimentos acima da base (um lance reto igual por pavimento)', unidade:'un.', inteiro:true, max:12}, base, desnivel];
+      if (Number(this.medidas.pavimentos) > 1) campos.push({id:'patamarCm', nome:'Comprimento de cada patamar entre lances', unidade:'cm'});
+      return [...campos, ...prolongamentos]; },
     camposDegrau() { return this.tipo === 'Escada' ? [pisoDegrau, alturaDegrau] : []; },
     camposTubo() { return apoios; },
     perguntas() {
@@ -76,9 +78,9 @@ Vue.createApp({
       const texto = this.medidas[c.id].trim();
       const regra = c.inteiro ? /^\d{1,6}$/ : /^\d{1,6}([,.]\d{1,2})?$/;
       const valor = Number(texto.replace(',', '.'));
-      if (!regra.test(texto) || (valor === 0 && !prolongamentos.includes(c)) || (c.inteiro && valor > 200)) {
+      if (!regra.test(texto) || (valor === 0 && !prolongamentos.some(p => p.id === c.id)) || (c.inteiro && valor > (c.max ?? 200))) {
         this.campoErro = c.id;
-        throw new Error(c.nome + ' — ' + (c.inteiro ? 'informe um inteiro entre 1 e 200.' : 'confira o valor em ' + c.unidade + ' e use até duas casas decimais.'));
+        throw new Error(c.nome + ' — ' + (c.inteiro ? 'informe um inteiro entre 1 e ' + (c.max ?? 200) + '.' : 'confira o valor em ' + c.unidade + ' e use até duas casas decimais.'));
       }
       return valor;
     },
@@ -98,7 +100,7 @@ Vue.createApp({
       for (const c of [...this.camposLance, ...this.camposDegrau, ...this.camposTubo]) {
         valores[c.id] = this.lerCampo(c);
       }
-      const { baseCm, prolongamentoInicialCm, prolongamentoFinalCm, desnivelCm, pisoDegrauCm, alturaDegrauCm, ...configuracao } = valores;
+      const { pavimentos, patamarCm, baseCm, prolongamentoInicialCm, prolongamentoFinalCm, desnivelCm, pisoDegrauCm, alturaDegrauCm, ...configuracao } = valores;
       if (this.tipo === 'Escada') {
         for (const id of ['desnivelCm', 'pisoDegrauCm', 'alturaDegrauCm']) {
           if (valores[id] > 0) continue;
@@ -113,7 +115,7 @@ Vue.createApp({
           throw new Error('O lance pode ter até 200 espelhos. Confira o desnível e a altura de referência.');
         }
       }
-      return { pisoDegrauCm, dados: { baseCm, desnivelCm, prolongamentoInicialCm, prolongamentoFinalCm,
+      return { pisoDegrauCm, dados: { pavimentos, patamarCm, baseCm, desnivelCm, prolongamentoInicialCm, prolongamentoFinalCm,
         // Compatibilidade com instancias que ainda exigem o angulo do pe.
         configuracao: { tipo: this.tipo, referenciaAngular: 'horizontal', anguloGraus: 90, primeiroNoPatamar: this.primeiroNoPatamar,
           ultimoNoPatamar: this.ultimoNoPatamar, ...configuracao } } };

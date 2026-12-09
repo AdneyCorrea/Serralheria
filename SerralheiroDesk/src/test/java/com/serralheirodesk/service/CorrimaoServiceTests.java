@@ -37,4 +37,23 @@ class CorrimaoServiceTests {
 		var medidas = new MedidasCorrimao(BigDecimal.ZERO, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO);
 		assertThatThrownBy(() -> service.calcular(medidas)).isInstanceOf(MedidaInvalidaException.class);
 	}
+
+	@Test
+	void ligaTresPavimentosContandoCadaPatamarUmaVez() {
+		var config = new MedidasCorrimao.Configuracao("Rampa", BigDecimal.valueOf(90),
+				BigDecimal.valueOf(40), BigDecimal.valueOf(3), null);
+		var resultado = service.calcular(new MedidasCorrimao(BigDecimal.valueOf(300), BigDecimal.valueOf(400),
+				BigDecimal.valueOf(30), BigDecimal.valueOf(45), config, 3, BigDecimal.valueOf(120)));
+		assertThat(resultado.comprimentoPorCorrimaoCm()).isEqualByComparingTo("1815");
+		var modelo = resultado.modelo();
+		assertThat(modelo.pes()).hasSize(9);
+		assertThat(modelo.piso().getLast().y()).isEqualTo(1200);
+		double percurso = 0;
+		for (int i = 1; i < modelo.eixo().size(); i++) {
+			var a = modelo.eixo().get(i - 1);
+			var b = modelo.eixo().get(i);
+			percurso += Math.hypot(b.x() - a.x(), b.y() - a.y());
+		}
+		assertThat(percurso).isEqualTo(1815);
+	}
 }

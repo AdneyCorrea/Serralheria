@@ -14,6 +14,34 @@ final class GeometriaCorrimao {
 
 	private GeometriaCorrimao() {}
 
+	static ModeloCorrimao construirPavimentos(MedidasCorrimao medidas, int quantidade) {
+		if (quantidade == 1) return construir(medidas);
+		var meioPatamar = medidas.patamarCm().divide(BigDecimal.valueOf(2));
+		var piso = new ArrayList<Ponto>();
+		var eixo = new ArrayList<Ponto>();
+		var pes = new ArrayList<Pe>();
+		ModeloCorrimao lance = null;
+		for (int i = 0; i < quantidade; i++) {
+			lance = construir(new MedidasCorrimao(medidas.baseCm(), medidas.desnivelCm(),
+					i == 0 ? medidas.prolongamentoInicialCm() : meioPatamar,
+					i == quantidade - 1 ? medidas.prolongamentoFinalCm() : meioPatamar, medidas.configuracao()));
+			double x = i * (medidas.baseCm().doubleValue() + medidas.patamarCm().doubleValue());
+			double y = i * medidas.desnivelCm().doubleValue();
+			for (var ponto : lance.piso()) piso.add(deslocar(ponto, x, y));
+			if (i == 0) eixo.add(lance.eixo().getFirst());
+			eixo.add(deslocar(lance.eixo().get(1), x, y));
+			eixo.add(deslocar(lance.eixo().get(2), x, y));
+			if (i == quantidade - 1) eixo.add(deslocar(lance.eixo().getLast(), x, y));
+			for (var pe : lance.pes()) pes.add(new Pe(deslocar(pe.base(), x, y), deslocar(pe.topo(), x, y)));
+		}
+		return new ModeloCorrimao(piso, eixo, pes, lance.alturaPeCm(), lance.comprimentoPeCm(), lance.diametroMm(),
+				lance.anguloCorrimaoChao(), lance.anguloPeChao(), lance.anguloPeCorrimao());
+	}
+
+	private static Ponto deslocar(Ponto p, double x, double y) {
+		return new Ponto(p.x() + x, p.y() + y);
+	}
+
 	static ModeloCorrimao construir(MedidasCorrimao medidas) {
 		var c = medidas.configuracao();
 		boolean escada = "Escada".equals(c.tipo());

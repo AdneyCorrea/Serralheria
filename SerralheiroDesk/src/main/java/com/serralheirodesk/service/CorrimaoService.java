@@ -26,7 +26,16 @@ public class CorrimaoService {
 
 		BigDecimal hipotenusa = medidas.baseCm().pow(2)
 				.add(medidas.desnivelCm().pow(2)).sqrt(MathContext.DECIMAL128);
-		BigDecimal comprimento = hipotenusa.add(medidas.prolongamentoInicialCm())
+		int pavimentos = medidas.pavimentos() == null ? 1 : medidas.pavimentos();
+		if (pavimentos < 1 || pavimentos > 12) {
+			throw new MedidaInvalidaException("pavimentos", "Informe de 1 a 12 pavimentos acima da base.");
+		}
+		BigDecimal patamares = BigDecimal.ZERO;
+		if (pavimentos > 1) {
+			validarMedida("patamarCm", medidas.patamarCm(), false);
+			patamares = medidas.patamarCm().multiply(BigDecimal.valueOf(pavimentos - 1));
+		}
+		BigDecimal comprimento = hipotenusa.multiply(BigDecimal.valueOf(pavimentos)).add(patamares).add(medidas.prolongamentoInicialCm())
 				.add(medidas.prolongamentoFinalCm());
 
 		List<String> observacoes = new ArrayList<>();
@@ -34,7 +43,7 @@ public class CorrimaoService {
 		conferirProlongamento(medidas.prolongamentoFinalCm(), "final", observacoes);
 		return new ResultadoCorrimao(hipotenusa.setScale(2, RoundingMode.HALF_UP),
 				comprimento.setScale(2, RoundingMode.HALF_UP), List.copyOf(observacoes),
-				medidas.configuracao() == null ? null : GeometriaCorrimao.construir(medidas));
+				medidas.configuracao() == null ? null : GeometriaCorrimao.construirPavimentos(medidas, pavimentos));
 	}
 
 	private void validarMedida(String campo, BigDecimal valor, boolean aceitaZero) {

@@ -162,11 +162,12 @@ export function desenharPerfil(svg, modelo, hipotenusa) {
     rotulo.append(descricao);
   }
   const apoio = pes[Math.floor(pes.length / 2)];
+  const inclinados = eixo.slice(1).map((b,i) => [eixo[i], b]).filter(([a,b]) => b.y > a.y);
   const inclinacao = modelo.anguloCorrimaoChao;
   const t = apoio.base.x <= fim.x / 2 ? .8 : .15;
-  const pontoLance = { x: eixo[1].x + fim.x*t, y: eixo[1].y + fim.y*t };
+  const pontoLance = { x: eixo[1].x + (eixo[2].x-eixo[1].x)*t, y: eixo[1].y + (eixo[2].y-eixo[1].y)*t };
   function desenharAngulos() {
-    const anguloLocal = apoio.base.x < 0 || apoio.base.x > fim.x ? 0 : inclinacao;
+    const anguloLocal = inclinados.some(([a,b]) => apoio.base.x >= a.x && apoio.base.x <= b.x) ? inclinacao : 0;
     marcarAngulo(apoio.topo, anguloLocal + 180, modelo.anguloPeChao + 180, 'Descida', 'junta');
     marcarAngulo(apoio.topo, modelo.anguloPeChao + 180, anguloLocal + 360, 'Subida', 'junta');
     marcarAngulo(apoio.base, 0, modelo.anguloPeChao, 'Pé × horizontal', 'apoio');
@@ -181,7 +182,12 @@ export function desenharPerfil(svg, modelo, hipotenusa) {
   const pe = pes[0];
   vertical(pe.base.x, pe.base.y, pe.topo.y, 62, 'Altura do pé ' + fmt(pe.topo.y - pe.base.y));
   horizontal(eixo[0].x, eixo[1].x, eixo[0].y, y(eixo[0].y) - 26, 'Inicial ' + fmt(eixo[1].x - eixo[0].x) + ' cm');
-  horizontal(eixo[2].x, eixo[3].x, eixo[2].y, y(eixo[2].y) - 26, 'Final ' + fmt(eixo[3].x - eixo[2].x) + ' cm');
+  const final = eixo.at(-1), inicioFinal = eixo.at(-2);
+  horizontal(inicioFinal.x, final.x, final.y, y(final.y) - 26, 'Final ' + fmt(final.x - inicioFinal.x) + ' cm');
+  for (let i = 1; i < inclinados.length; i++) {
+    const a = inclinados[i-1][1], b = inclinados[i][0];
+    horizontal(a.x, b.x, a.y, y(a.y)-18, 'Patamar ' + fmt(b.x-a.x));
+  }
   texto((x(eixo[1].x) + x(eixo[2].x)) / 2, (y(eixo[1].y) + y(eixo[2].y)) / 2 - 10,
     fmt(hipotenusa) + ' cm', -modelo.anguloCorrimaoChao);
   desenharAngulos();

@@ -7,7 +7,12 @@ public record MedidasCorrimao(
 		BigDecimal desnivelCm,
 		BigDecimal prolongamentoInicialCm,
 		BigDecimal prolongamentoFinalCm,
-		Configuracao configuracao) {
+		Configuracao configuracao, Integer pavimentos, BigDecimal patamarCm) {
+
+	public MedidasCorrimao(BigDecimal baseCm, BigDecimal desnivelCm, BigDecimal prolongamentoInicialCm,
+			BigDecimal prolongamentoFinalCm, Configuracao configuracao) {
+		this(baseCm, desnivelCm, prolongamentoInicialCm, prolongamentoFinalCm, configuracao, null, null);
+	}
 
 	public MedidasCorrimao(BigDecimal baseCm, BigDecimal desnivelCm,
 			BigDecimal prolongamentoInicialCm, BigDecimal prolongamentoFinalCm) {
