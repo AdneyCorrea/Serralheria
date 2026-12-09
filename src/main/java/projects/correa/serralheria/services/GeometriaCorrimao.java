@@ -28,15 +28,11 @@ final class GeometriaCorrimao {
 		int quantidade = inteiro("quantidadePes", c.quantidadePes(), 200);
 		boolean patamarInicial = escada && c.primeiroNoPatamar();
 		boolean patamarFinal = escada && quantidade > 1 && c.ultimoNoPatamar();
-		int primeiro = patamarInicial ? -1 : 0;
-		int ultimo = patamarFinal ? degraus : degraus - 1;
+		int apoiosDisponiveis = degraus + (patamarInicial ? 1 : 0) + (patamarFinal ? 1 : 0);
 		double inicio = medidas.prolongamentoInicialCm().doubleValue();
 		double fim = medidas.prolongamentoFinalCm().doubleValue();
-		if (escada && quantidade > ultimo - primeiro + 1) {
+		if (escada && quantidade > apoiosDisponiveis) {
 			throw invalida("quantidadePes", "Há mais pés que pisos e patamares selecionados.");
-		}
-		if (patamarInicial && inicio == 0) {
-			throw invalida("prolongamentoInicialCm", "Informe um prolongamento inicial para apoiar o pé no patamar.");
 		}
 		if (patamarFinal && fim == 0) {
 			throw invalida("prolongamentoFinalCm", "Informe um prolongamento final para apoiar o pé no patamar.");
@@ -48,23 +44,24 @@ final class GeometriaCorrimao {
 		}
 
 		double inclinacao = Math.toDegrees(Math.atan2(desnivel, base));
+		double meioPiso = escada ? base / (2 * degraus) : 0;
+		double primeiroX = patamarInicial ? 0 - inicio / 2 : meioPiso;
+		double ultimoX = patamarFinal ? base + fim / 2 : base - meioPiso;
 		var pes = new ArrayList<Pe>();
 		for (int i = 0; i < quantidade; i++) {
 			double fracao = (i + 0.5) / quantidade;
 			var origem = new Ponto(fracao * base, fracao * desnivel);
 			double topo = origem.y() + altura;
 			if (escada) {
-				int degrau = quantidade == 1 ? primeiro
-						: primeiro + (int) Math.round((double) i * (ultimo - primeiro) / (quantidade - 1));
-				if (degrau == -1) {
-					origem = new Ponto(-inicio / 2, 0);
-					topo = alturaEixo;
-				} else if (degrau == degraus) {
-					origem = new Ponto(base + fim / 2, desnivel);
-					topo = desnivel + alturaEixo;
-				} else {
-					origem = new Ponto(base * (degrau + 0.5) / degraus, desnivel * degrau / degraus);
-					topo = origem.y() + altura;
+				double proporcao = quantidade == 1 ? 0 : (double) i / (quantidade - 1);
+				double x = i == quantidade - 1 && quantidade > 1
+						? ultimoX : primeiroX + (ultimoX - primeiroX) * proporcao;
+				double posicaoNoLance = Math.max(0, Math.min(1, x / base));
+				double piso = Math.floor(posicaoNoLance * degraus) * desnivel / degraus;
+				origem = new Ponto(x, piso);
+				topo = alturaEixo + posicaoNoLance * desnivel;
+				if (topo <= piso) {
+					throw invalida("alturaPeCm", "Aumente a altura para que todos os pés alcancem o corrimão acima do piso.");
 				}
 			}
 			pes.add(new Pe(origem, new Ponto(origem.x(), topo)));

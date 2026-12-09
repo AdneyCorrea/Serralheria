@@ -29,8 +29,21 @@ class GeometriaCorrimaoTests {
 		var modelo = GeometriaCorrimao.construir(medidas);
 		assertThat(modelo.pes().getFirst().base().x()).isEqualTo(-15);
 		assertThat(modelo.pes().getLast().base().x()).isEqualTo(217.5);
+		assertThat(modelo.pes().get(1).base().x()).isEqualTo(101.25);
 		assertThat(modelo.pes().getFirst().topo().y()).isEqualTo(modelo.eixo().getFirst().y());
 		assertThat(modelo.pes().getLast().topo().y()).isEqualTo(modelo.eixo().getLast().y());
+	}
+
+	@Test
+	void apoiaPrimeiroPeNaBaseSemProlongamento() {
+		var original = medidas("Escada", "3", "40");
+		var c = original.configuracao();
+		var medidas = new MedidasCorrimao(original.baseCm(), original.desnivelCm(),
+				BigDecimal.ZERO, original.prolongamentoFinalCm(),
+				new Configuracao(c.tipo(), c.alturaPeCm(), c.diametroMm(), c.quantidadePes(), c.degraus(), true, false));
+		var primeiro = GeometriaCorrimao.construir(medidas).pes().getFirst();
+		assertThat(primeiro.base().x()).isZero();
+		assertThat(primeiro.base().y()).isZero();
 	}
 
 	@Test

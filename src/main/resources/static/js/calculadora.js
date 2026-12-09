@@ -31,10 +31,24 @@ Vue.createApp({
   watch: {
     vista() { this.atualizarVista(); }
   },
-  mounted() { this.calcular(); },
-  beforeUnmount() { clearTimeout(this.timer); this.cena?.fechar(); },
+  mounted() {
+    window.addEventListener('hashchange', this.navegar);
+    this.navegar();
+    this.calcular();
+  },
+  beforeUnmount() { window.removeEventListener("hashchange", this.navegar); clearTimeout(this.timer); this.cena?.fechar(); },
   methods: {
     fmt,
+    navegar() {
+      const rota = location.hash.slice(1);
+      const inicio = !['escada','rampa','calculadora','referencias'].includes(rota);
+      document.body.dataset.tela = inicio ? 'inicio' : 'projeto';
+      const tipo = { escada:'Escada', rampa:'Rampa' }[rota];
+      if (tipo && this.tipo !== tipo) { this.tipo = tipo; this.editar(); }
+      else if (!inicio && this.modelo) this.atualizarVista();
+      if (rota === 'referencias') document.getElementById(rota).scrollIntoView();
+      else window.scrollTo(0,0);
+    },
     editar() {
       clearTimeout(this.timer);
       this.revisao++;

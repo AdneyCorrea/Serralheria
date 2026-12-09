@@ -3,19 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#132725">
+  <meta name="theme-color" content="#192329">
   <title>Calculadora de corrimão · Serralheria</title>
-  <link rel="stylesheet" href="css/calculadora.css?v=zoom-1">
+  <link rel="stylesheet" href="css/calculadora.css?v=inicio">
   <script defer src="webjars/vue/3.5.46/dist/vue.global.prod.js"></script>
-  <script type="module" src="js/calculadora.js?v=patamares"></script>
+  <script type="module" src="js/calculadora.js?v=inicio"></script>
 </head>
-<body>
+<body data-tela="inicio">
   <header class="topo">
     <div class="barra">
-      <a class="marca" href="#calculadora" aria-label="Serralheria, início"><span class="simbolo" aria-hidden="true">◩</span>Serralheria</a>
-      <nav aria-label="Navegação"><a href="#calculadora">Calculadora</a><a href="#referencias">Referências</a></nav>
+      <a class="marca" href="#inicio" aria-label="Serralheria, início"><span class="simbolo" aria-hidden="true"></span>Serralheria</a>
+      <nav aria-label="Navegação"><a href="#inicio">Início</a><a href="#calculadora">Calculadora</a><a href="#referencias">Referências</a></nav>
     </div>
   </header>
+  <section id="inicio" aria-labelledby="titulo-inicio">
+    <div class="capa-oficina"><div class="titulo-oficina"><span class="simbolo" aria-hidden="true"></span><h1 id="titulo-inicio">Projetos de<br>corrimão</h1></div>
+      <svg class="perfil-oficina" viewBox="0 0 400 220" fill="none" aria-hidden="true">
+        <g stroke="#82999f" stroke-width="2"><path d="M12 201h53v-20h45v-20h45v-20h45v-20h45v-20h45V81h75"/><path d="M44 200V132m113 11V82m136 0V22"/></g>
+        <path class="traco-oficina" d="M17 132h27L293 22h69" stroke="#ffb563" stroke-width="7" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <h2>Escolha o tipo de lance</h2>
+    <div class="menu-projetos"><a href="#escada"><strong>Escada</strong><span>Degraus, espelhos e patamares</span></a><a href="#rampa"><strong>Rampa</strong><span>Inclinação e distribuição dos pés</span></a></div>
+  </section>
   <main id="calculadora">
     <h1>Calculadora de corrimão</h1>
     <p class="intro">Ajuste as medidas do exemplo para desenhar seu lance de escada ou rampa.</p>
@@ -44,7 +54,7 @@
                   v-model="medidas[c.id]" @input="editar" :aria-invalid="campoErro === c.id"
                   :aria-describedby="campoErro === c.id ? 'erro' : undefined"><span>{{ c.unidade }}</span></span>
               </label></div>
-              <p class="ajuda"><button type="button" @click="usarBaseDosDegraus">Usar base calculada pelos degraus</button></p>
+              <p class="ajuda"><button type="button" class="acao-base" @click="usarBaseDosDegraus">Usar base calculada pelos degraus</button></p>
               <p class="ajuda">O número de espelhos é o desnível dividido pela altura de referência, arredondado para cima. A altura final é distribuída igualmente para atingir o desnível informado.</p>
               <p v-if="modelo" class="ajuda" role="status"><strong>{{ (modelo.piso.length - 1) / 2 }} espelhos</strong> de {{ fmt(modelo.piso.at(-1).y / ((modelo.piso.length - 1) / 2)) }} cm. Piso no desenho de {{ fmt(modelo.piso.at(-1).x / ((modelo.piso.length - 1) / 2)) }} cm.</p>
             </template>
@@ -57,7 +67,7 @@
               </label></div>
             <template v-if="tipo === 'Escada'">
               <label class="seletor">Iniciar primeiro pé no
-                <select v-model="primeiroNoPatamar" @change="editar"><option :value="false">1º degrau</option><option :value="true">Patamar</option></select>
+                <select v-model="primeiroNoPatamar" @change="editar"><option :value="true">Base (chão)</option><option :value="false">1º degrau</option></select>
               </label>
               <label v-if="Number(medidas.quantidadePes) > 1" class="seletor">Terminar último pé no
                 <select v-model="ultimoNoPatamar" @change="editar"><option :value="false">Último degrau</option><option :value="true">Patamar</option></select>
@@ -65,7 +75,7 @@
             </template>
             <p class="ajuda">A altura do pé é vertical, da fixação ao eixo do tubo. A espessura é o diâmetro externo do tubo redondo, em milímetros. O desenho usa a mesma seção nos pés.</p>
             <p v-if="erro" id="erro" class="aviso" role="alert">{{ erro }}</p>
-            <button class="calcular" type="submit" :disabled="carregando">{{ carregando ? 'Atualizando…' : 'Recalcular projeto' }} <span aria-hidden="true">→</span></button>
+            <button class="calcular" type="submit" :disabled="carregando">{{ carregando ? 'Atualizando…' : 'Recalcular projeto' }}</button>
           </form>
         </section>
         <section class="desenho" aria-label="Visualização do projeto">
@@ -74,6 +84,10 @@
               @click="vista = v" :aria-pressed="vista === v">{{ v }}</button></div>
           </div>
           <template v-if="modelo">
+            <div class="resultado" aria-live="polite">
+              <div><h3>Comprimento por corrimão</h3><strong>{{ fmt(resultado.comprimentoPorCorrimaoCm) }} <small>cm</small></strong></div>
+              <div class="hipotenusa"><h3>Trecho inclinado</h3><b>{{ fmt(resultado.hipotenusaCm) }} cm</b></div>
+            </div>
             <div v-if="vista === '2D'" class="ferramentas-perfil" role="group" aria-label="Zoom do perfil">
               <button type="button" aria-label="Diminuir zoom" @click="cena?.ampliar(0.8)" :disabled="zoomPerfil <= 1">−</button>
               <output aria-label="Zoom atual">{{ Math.round(zoomPerfil * 100) }}%</output>
@@ -93,17 +107,12 @@
             </div>
             <div class="nota-vista" v-else><span>Cotas em cm · medidas entre eixos</span>
             </div>
-            <div class="resultado" aria-live="polite">
-              <div><h3>Comprimento por corrimão</h3><strong>{{ fmt(resultado.comprimentoPorCorrimaoCm) }} <small>cm</small></strong></div>
-              <div class="hipotenusa"><h3>Trecho inclinado</h3><b>{{ fmt(resultado.hipotenusaCm) }} cm</b></div>
-            </div>
-            <p class="resumo">Comprimento desenvolvido pelo eixo, com os dois prolongamentos.</p>
             <div class="ficha">
               <h3>Medidas dos pés</h3>
               <dl><dt>Altura de referência no degrau ou na rampa</dt><dd>{{ fmt(modelo.comprimentoPeCm) }} cm</dd>
                 <dt>Espessura do corrimão</dt><dd>{{ fmt(modelo.diametroMm) }} mm</dd></dl>
               <details><summary>Posição dos {{ modelo.pes.length }} pés</summary>
-                <p>{{ tipo === 'Escada' ? 'Fixações no centro dos pisos dos degraus.' : 'Fixações no centro de faixas iguais da rampa.' }} Distâncias horizontais a partir do início do lance.</p>
+                <p>{{ tipo === 'Escada' ? 'Primeiro e último pés nas posições escolhidas, com vãos iguais entre os apoios.' : 'Fixações no centro de faixas iguais da rampa.' }} Distâncias horizontais a partir do início do lance.</p>
                 <table><thead><tr><th>Pé</th><th>Posição</th><th>Altura até o eixo</th><th>Vão anterior</th></tr></thead><tbody>
                   <tr v-for="(pe,i) in modelo.pes" :key="i"><td>{{ i+1 }}</td><td>{{ fmt(pe.base.x) }} cm</td>
                     <td>{{ fmt(pe.topo.y - pe.base.y) }} cm</td><td>{{ i ? fmt(pe.base.x - modelo.pes[i-1].base.x) + ' cm' : '—' }}</td></tr>
